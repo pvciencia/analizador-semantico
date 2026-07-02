@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analizador Semántico</title>
+
+<style>
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    padding:20px;
+    background:#1e1e1e;
+    color:white;
+    font-family:Segoe UI, Arial, sans-serif;
+}
+
+.container{
+    max-width:1100px;
+    margin:auto;
+}
+
+h1{
+    text-align:center;
+}
+
+.editor{
+    display:flex;
+    border:1px solid #444;
+    border-radius:8px;
+    overflow:hidden;
+    height:350px;
+    background:#1e1e1e;
+    margin-top:20px;
+}
+
+#lineNumbers{
+    width:60px;
+    background:#252526;
+    color:#858585;
+    text-align:right;
+    padding:10px 8px;
+    font-family:Consolas, monospace;
+    font-size:15px;
+    line-height:22px;
+    user-select:none;
+    overflow:hidden;
+    border-right:1px solid #444;
+}
+
+textarea{
+    flex:1;
+    border:none;
+    resize:none;
+    outline:none;
+    background:#1e1e1e;
+    color:#d4d4d4;
+    font-family:Consolas, monospace;
+    font-size:15px;
+    line-height:22px;
+    padding:10px;
+    overflow:auto;
+}
+
+button{
+    margin-top:20px;
+    padding:12px 25px;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+    background:#0078d7;
+    color:white;
+    font-size:16px;
+}
+
+button:hover{
+    background:#0060b3;
+}
+
+#resultado{
+    margin-top:25px;
+    background:#2d2d30;
+    padding:20px;
+    border-radius:8px;
+}
+
+.ok{
+    color:#00ff7f;
+    font-weight:bold;
+}
+
+.error{
+    color:#ff6b6b;
+    font-weight:bold;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+th,td{
+    border:1px solid #555;
+    padding:10px;
+}
+
+th{
+    background:#0078d7;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h1>Analizador Semántico</h1>
+
+<p>
+Ejemplo:
+</p>
+
+<div class="editor">
+
+<div id="lineNumbers">1</div>
+
+<textarea id="codigo" spellcheck="false">
+x = 10
+y = 20
+nombre = "Steban"
+z = x
+nombre = 50
+a = b</textarea>
+
+</div>
+
+<button onclick="analizar()">
+Analizar Código
+</button>
+
+<div id="resultado"></div>
+
+</div>
+
+<script>
+
+const textarea=document.getElementById("codigo");
+const lineNumbers=document.getElementById("lineNumbers");
+
+function actualizarLineas(){
+
+    const cantidad=textarea.value.split("\n").length;
+
+    let numeros="";
+
+    for(let i=1;i<=cantidad;i++){
+        numeros+=i+"<br>";
+    }
+
+    lineNumbers.innerHTML=numeros;
+
+}
+
+textarea.addEventListener("input",actualizarLineas);
+
+textarea.addEventListener("scroll",()=>{
+    lineNumbers.scrollTop=textarea.scrollTop;
+});
+
+actualizarLineas();
+
+function obtenerTipo(valor,tabla){
+
+    valor=valor.trim();
+
+    if(/^\d+$/.test(valor)){
+        return "entero";
+    }
+
+    if(/^".*"$/.test(valor)){
+        return "cadena";
+    }
+
+    if(tabla[valor]){
+        return tabla[valor].tipo;
+    }
+
+    return null;
+
+}
+
+function analizar(){
+
+    const lineas=textarea.value.split("\n");
+
+    const tabla={};
+
+    const errores=[];
+
+    lineas.forEach((linea,i)=>{
+
+        linea=linea.trim();
+
+        if(linea=="") return;
+
+        const m=linea.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
+
+        if(!m){
+
+            errores.push("Línea "+(i+1)+": sintaxis inválida");
+
+            return;
+
+        }
+
+        const variable=m[1];
+
+        const valor=m[2];
+
+        const tipo=obtenerTipo(valor,tabla);
+
+        if(tipo==null){
+
+            errores.push("Línea "+(i+1)+": la variable '"+valor+"' no ha sido declarada.");
+
+            return;
+
+        }
+
+        if(!tabla[variable]){
+
+            tabla[variable]={
+
+                tipo:tipo,
+
+                valor:valor
+
+            };
+
+        }
+
+        else{
+
+            if(tabla[variable].tipo!=tipo){
+
+                errores.push("Línea "+(i+1)+": error de tipo. '"+variable+"' es "+tabla[variable].tipo+" y recibió "+tipo);
+
+            }
+
+            else{
+
+                tabla[variable].valor=valor;
+
+            }
+
+        }
+
+    });
+
+    let salida="";
+
+    if(errores.length==0){
+
+        salida+="<p class='ok'>✔ No se encontraron errores semánticos.</p>";
+
+    }
+
+    else{
+
+        salida+="<p class='error'>Se encontraron los siguientes errores:</p><ul>";
+
+        errores.forEach(e=>{
+
+            salida+="<li>"+e+"</li>";
+
+        });
+
+        salida+="</ul>";
+
+    }
+
+    salida+="<h2>Tabla de Símbolos</h2>";
+
+    salida+="<table>";
+
+    salida+="<tr><th>Variable</th><th>Tipo</th><th>Valor</th></tr>";
+
+    for(let variable in tabla){
+
+        salida+="<tr>";
+
+        salida+="<td>"+variable+"</td>";
+
+        salida+="<td>"+tabla[variable].tipo+"</td>";
+
+        salida+="<td>"+tabla[variable].valor+"</td>";
+
+        salida+="</tr>";
+
+    }
+
+    salida+="</table>";
+
+    document.getElementById("resultado").innerHTML=salida;
+
+}
+
+</script>
+
+</body>
+</html>
